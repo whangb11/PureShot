@@ -15,6 +15,7 @@ android {
         versionName '4.0'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "boolean", "BENCHMARK_SYNTHETIC_CATALOG", "false"
     }
 
     buildTypes {
