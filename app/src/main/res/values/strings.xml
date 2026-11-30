@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">PureShot</string>
     <string name="app_description">Hide status bar, navigation bar, popups, PiP, toast &amp; more. Capture pure app screenshots on Android.</string>
-    <string name="settings_subtitle">Hide system UI for clean screenshots</string>
     <string name="settings_tab_features">Features</string>
     <string name="settings_tab_apps">Apps</string>
     <string name="settings_section_general">General</string>
@@ -18,7 +17,6 @@
     <string name="settings_overlays_title">Floating windows &amp; dialogs</string>
     <string name="settings_other_title">Other system UI</string>
     <string name="settings_other_summary">Volume panel, power menu, screenshot animation, etc.</string>
-    <string name="settings_effect_note">Changes take effect immediately, including windows that are already open.</string>
     <string name="settings_per_app_entry">Configure per app</string>
     <string name="settings_feature_override_count">%1$d app(s) overridden</string>
     <plurals name="settings_app_override_count">
@@ -54,7 +52,6 @@
     <string name="settings_apps_empty">No apps match the current filter.</string>
     <string name="settings_open_app_details">Open app details</string>
     <string name="settings_app_system">System</string>
-    <string name="settings_app_updated_system">Updated system</string>
     <string name="settings_app_disabled">Disabled</string>
     <string name="settings_app_not_installed">This app is not installed.</string>
     <string name="settings_app_detail_master">App master switch</string>

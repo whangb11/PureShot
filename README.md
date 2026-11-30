@@ -81,6 +81,9 @@ PureShot has two tabs.
 ### Apps
 
 * Search by app name or package name, case-insensitive.
+* Apps without a usable name fall back to the capitalized last package segment
+  (`com.example.somename` → **Somename**); apps without an application icon show a generated
+  color avatar with their initial instead of the system default robot icon.
 * The visibility filter sits at the trailing edge of the search box:
   1. **Launcher** (default) — apps with a launcher icon
   2. **User** — user-installed apps (excludes system and updated-system apps)
@@ -88,7 +91,8 @@ PureShot has two tabs.
 * The number of matching apps is shown above the list.
 * PureShot itself is always excluded.
 * Each row has an app-level three-state switch: **Inherit / Force on / Force off**.
-* Apps with feature overrides show a small count badge next to the chevron.
+* Apps with feature overrides show a circular count badge next to the chevron. System/disabled
+  badges sit inline after the app name.
 * Scroll position is kept when you open an app detail or a per-feature list and come back.
 * Tap an app to open its detail page:
   * app-level master switch;

@@ -1,5 +1,6 @@
 package io.kazutoiris.pure.shot.ui.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,23 +46,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.kazutoiris.pure.shot.R
 import io.kazutoiris.pure.shot.hook.AppPolicy
 import io.kazutoiris.pure.shot.hook.Feature
 import io.kazutoiris.pure.shot.hook.Override
-import java.util.Locale
 
 /**
  * Shared picker used by the Apps tab and by [FeatureAppsScreen]. The search/filter bar stays outside
@@ -295,41 +307,92 @@ private fun EmptyState(
     }
 }
 
+private sealed interface IconUiState {
+    data object Loading : IconUiState
+    data object Missing : IconUiState
+    data class Ready(val bitmap: ImageBitmap) : IconUiState
+}
+
+/**
+ * Three-state app icon: a neutral placeholder while a real icon loads, the bitmap when it is
+ * available, and a generated package-derived avatar when the package has no icon (or loading
+ * failed). Icon-less packages skip [loadIcon] entirely so the framework default robot icon is never
+ * shown.
+ */
 @Composable
 private fun AppIcon(
     app: AppEntry,
     loadIcon: suspend (String) -> ImageBitmap?,
     size: Dp,
 ) {
-    val icon by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
-        value = loadIcon(app.packageName)
-    }
     val shape = RoundedCornerShape(10.dp)
-    val bitmap = icon
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap,
+    val iconState by produceState<IconUiState>(
+        initialValue = if (app.hasIcon) IconUiState.Loading else IconUiState.Missing,
+        app.packageName,
+        app.hasIcon,
+    ) {
+        if (!app.hasIcon) {
+            value = IconUiState.Missing
+            return@produceState
+        }
+        value = IconUiState.Loading
+        val bitmap = loadIcon(app.packageName)
+        value = if (bitmap != null) IconUiState.Ready(bitmap) else IconUiState.Missing
+    }
+
+    when (val state = iconState) {
+        is IconUiState.Ready -> Image(
+            bitmap = state.bitmap,
             contentDescription = null,
             modifier = Modifier
                 .size(size)
                 .clip(shape),
         )
-    } else {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = app.label.trim().take(1)
-                    .uppercase(Locale.getDefault())
-                    .ifBlank { "?" },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+
+        IconUiState.Loading -> LoadingAppIcon(label = app.label, size = size, shape = shape)
+        IconUiState.Missing -> GeneratedAppIcon(packageName = app.packageName, size = size)
+    }
+}
+
+@Composable
+private fun LoadingAppIcon(label: String, size: Dp, shape: Shape) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label.trim().take(1).uppercase().ifBlank { "?" },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun GeneratedAppIcon(packageName: String, size: Dp) {
+    val background = remember(packageName) { AppIconPalette.colorFor(packageName) }
+    val contentColor = remember(background) { AppIconPalette.contentColorFor(background) }
+    val initial = remember(packageName) { AppDisplayName.initial(packageName) }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initial,
+            color = contentColor,
+            fontSize = (size.value * 0.4f).sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -337,20 +400,13 @@ private fun AppIcon(
 private fun AppBadges(app: AppEntry, modifier: Modifier = Modifier) {
     val disabled = stringResource(R.string.settings_app_disabled)
     val system = stringResource(R.string.settings_app_system)
-    val updatedSystem = stringResource(R.string.settings_app_updated_system)
     val badges = buildList {
         if (!app.enabled) {
             add(disabled to (MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer))
         }
-        when {
-            app.isUpdatedSystem -> add(
-                updatedSystem to (
-                    MaterialTheme.colorScheme.tertiaryContainer to
-                        MaterialTheme.colorScheme.onTertiaryContainer
-                    ),
-            )
-
-            app.isSystem -> add(
+        // Updated system apps are still system apps; show one badge for both.
+        if (app.isSystem || app.isUpdatedSystem) {
+            add(
                 system to (
                     MaterialTheme.colorScheme.secondaryContainer to
                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -413,7 +469,9 @@ internal fun AppHeader(
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    // fill = false keeps the name at its intrinsic width so the badges sit right
+                    // next to it; long names ellipsize instead of pushing the badges away.
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 AppBadges(app = app, modifier = Modifier.padding(start = 8.dp))
             }
@@ -451,35 +509,12 @@ internal fun AppMasterCard(
                 trailing = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (overrideCount > 0) {
-                            val description = pluralStringResource(
-                                R.plurals.settings_app_override_count,
-                                overrideCount,
-                                overrideCount,
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.clearAndSetSemantics {
-                                    contentDescription = description
-                                },
-                            ) {
-                                Text(
-                                    text = overrideCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
+                            OverrideCountBadge(count = overrideCount)
                         }
-                        Text(
-                            text = "›",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.clearAndSetSemantics { },
-                        )
+                        AppChevron()
                     }
                 },
             )
@@ -489,6 +524,70 @@ internal fun AppMasterCard(
                 onValueChange = { actions.setAppMaster(app.packageName, it) },
             )
         }
+    }
+}
+
+/**
+ * Round override counter. The minimum box plus horizontal padding keeps two-digit counts and large
+ * font scales from clipping while still rendering as a 24dp circle at the default scale.
+ */
+@Composable
+private fun OverrideCountBadge(count: Int, modifier: Modifier = Modifier) {
+    val description = pluralStringResource(
+        R.plurals.settings_app_override_count,
+        count,
+        count,
+    )
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+    ) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Decorative disclosure chevron drawn on a 24dp canvas so it shares the count badge's optical
+ * center (the `›` glyph has asymmetric font padding). Mirrored in RTL layouts.
+ */
+@Composable
+private fun AppChevron(modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(
+        modifier = modifier
+            .size(24.dp)
+            .then(if (isRtl) Modifier.scale(scaleX = -1f, scaleY = 1f) else Modifier)
+            .clearAndSetSemantics { },
+    ) {
+        val stroke = 2.dp.toPx()
+        val path = Path().apply {
+            moveTo(size.width * 0.36f, size.height * 0.22f)
+            lineTo(size.width * 0.64f, size.height * 0.50f)
+            lineTo(size.width * 0.36f, size.height * 0.78f)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(
+                width = stroke,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
     }
 }
 

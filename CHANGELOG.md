@@ -15,8 +15,12 @@ All notable changes to PureShot are documented here.
   `RemotePreferences`. Changes apply immediately to existing windows.
 - `SKIP_SCREENSHOT` is applied through `SurfaceControl.Transaction` and can be toggled in both
   directions without recreating the affected window.
-- The app picker is more compact: search and the visibility filter share one field, app badges sit
-  on the name row, and per-app override counts moved to a small badge next to the chevron.
+- The app picker is more compact: search and the visibility filter share one field, system/disabled
+  badges sit inline right after the app name, and per-app override counts use a circular badge
+  optically centered with a drawn chevron.
+- Apps without a usable label now fall back to the capitalized last package segment, and apps
+  without an application icon get a stable package-derived color avatar with their initial instead
+  of the system default icon.
 - Per-feature app lists show the global value once in a fixed summary bar (with a switch) instead of
   repeating it on every card.
 
