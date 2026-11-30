@@ -23,6 +23,15 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        // Release-shaped variant for Macrobenchmark; signed with the debug key so it installs
+        // locally, with the synthetic catalog enabled for stable list-size measurements.
+        benchmark {
+            initWith release
+            debuggable false
+            signingConfig signingConfigs.debug
+            buildConfigField "boolean", "BENCHMARK_SYNTHETIC_CATALOG", "true"
+            matchingFallbacks = ['release']
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
